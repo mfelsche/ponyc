@@ -125,8 +125,8 @@ endif (MSVC)
 if(${CMAKE_HOST_SYSTEM_NAME} MATCHES "Linux")
     include(ExternalProject)
     ExternalProject_Add(liburing_ext
-        URL https://github.com/axboe/liburing/archive/liburing-0.6.tar.gz
-        URL_HASH SHA256=cf718a0a60c3a54da7ec82a0ca639a8e55d683f931b9aba9da603b849db185de
+        URL https://github.com/axboe/liburing/archive/refs/tags/liburing-2.1.tar.gz
+        URL_HASH SHA256=f1e0500cb3934b0b61c5020c3999a973c9c93b618faff1eba75aadc95bb03e07
         CONFIGURE_COMMAND <SOURCE_DIR>/configure
         BUILD_COMMAND env CC=${CMAKE_C_COMPILER} $(MAKE)
         BUILD_IN_SOURCE 1

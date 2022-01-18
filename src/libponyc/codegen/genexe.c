@@ -385,7 +385,7 @@ static bool link_exe(compile_t* c, ast_t* program,
 
   size_t ld_len = 512 + strlen(file_exe) + strlen(file_o) + strlen(lib_args)
                   + strlen(arch) + strlen(mcx16_arg) + strlen(fuseld)
-                  + strlen(ldl) + strlen(atomic) + + strlen(uring) + strlen(staticbin)
+                  + strlen(ldl) + strlen(atomic) + strlen(uring) + strlen(staticbin)
                   + strlen(dtrace_args) + strlen(lexecinfo) + strlen(fuseldcmd)
                   + strlen(sanitizer_arg) + strlen(arm32_linker_args);
 
@@ -395,8 +395,7 @@ static bool link_exe(compile_t* c, ast_t* program,
   if (strcmp(arch, "x86_64") == 0)
     arch = "x86-64";
 #endif
-  snprintf(ld_cmd, ld_len, "%s -o %s -O3 -march=%s "
-    "%s "
+  snprintf(ld_cmd, ld_len, "%s -o %s -O3 -march=%s %s "
 #ifdef PONY_USE_LTO
     "-flto -fuse-linker-plugin "
 #endif
@@ -408,11 +407,10 @@ static bool link_exe(compile_t* c, ast_t* program,
 #endif
 #ifdef PLATFORM_IS_OPENBSD
     // On OpenBSD, the unwind symbols are contained within libc++abi.
-    "%s %s%s %s %s -lpthread %s %s %s -lm -lc++abi %s %s %s %s",
+    "%s %s%s %s %s -lpthread %s %s %s -lm -lc++abi %s %s %s %s %s",
 #else
-    "%s %s%s %s %s -lpthread %s %s %s -lm %s %s %s %s",
+    "%s %s%s %s %s -lpthread %s %s %s -lm %s %s %s %s %s",
 #endif
-    "%s",
     linker, file_exe, arch, mcx16_arg, staticbin, fuseld, fuseldcmd, file_o,
     arm32_linker_args,
     lib_args, dtrace_args, ponyrt, ldl, lexecinfo, atomic, uring, sanitizer_arg

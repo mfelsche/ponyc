@@ -1,3 +1,4 @@
+#include <liburing/io_uring.h>
 #define PONY_WANT_ATOMIC_DEFS
 
 #include "asio.h"
@@ -114,7 +115,6 @@ asio_backend_t* ponyint_asio_backend_init()
 
   b->epfd = epoll_create1(EPOLL_CLOEXEC);
   b->wakeup = eventfd(0, EFD_NONBLOCK);
-  b->ring_eventfd = eventfd(0, EFD_NONBLOCK);
 
   if(b->epfd == -1 || b->wakeup == -1)
   {
@@ -137,7 +137,15 @@ asio_backend_t* ponyint_asio_backend_init()
 
     printf("io_uring not supported.");
   }
-  else
+  else if(probe->last_op < IORING_OP_RECV)
+  {
+    io_uring_free_probe(probe);
+    b->ring = NULL;
+    b->ring_eventfd = -1;
+    // this is an arbitrary choice
+    printf("insufficient io_uring support. Needs support for RECV and SEND.");
+  } 
+  else 
   {
     // init io-uring and register eventfd
     b->ring = POOL_ALLOC(struct io_uring);
@@ -153,6 +161,13 @@ asio_backend_t* ponyint_asio_backend_init()
     }
 
     io_uring_register_eventfd(b->ring, b->ring_eventfd);
+
+    // register ring completion event fd in epoll
+    struct epoll_event ring_ep;
+    ring_ep.data.ptr = b->ring;
+    // TODO: chose correct flags here
+    ring_ep.events = EPOLLIN | EPOLLET;
+    epoll_ctl(b->epfd, EPOLL_CTL_ADD, b->ring_eventfd, &ring_ep);
   }
 
 #if !defined(USE_SCHEDULER_SCALING_PTHREADS)
@@ -262,6 +277,13 @@ DECLARE_THREAD_FN(ponyint_asio_backend_dispatch)
 
       if(ep->data.ptr == b)
         continue;
+
+      if(ep->data.ptr == b->ring)
+      {
+        // TODO: handle io_uring completion
+        printf("IO_URING");
+        continue;
+      }
 
       asio_event_t* ev = ep->data.ptr;
       uint32_t flags = 0;
