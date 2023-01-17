@@ -227,3 +227,5 @@ pony_type_t* ast_pony_type();
 #endif
 
 #endif
+
+void ast_check();

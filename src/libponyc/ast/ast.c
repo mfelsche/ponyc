@@ -2375,3 +2375,17 @@ pony_type_t* ast_pony_type()
 {
   return &ast_pony;
 }
+
+void ast_check() {
+  printf("sizeof ast_t: %zu\n", sizeof(ast_t));
+  printf("field t: %zu\n", offsetof(ast_t, t));
+  printf("field symtab: %zu\n", offsetof(ast_t, symtab));
+  printf("field data: %zu\n", offsetof(ast_t, data));
+  printf("field parent: %zu\n", offsetof(ast_t, parent));
+  printf("field child: %zu\n", offsetof(ast_t, child));
+  printf("field sibling: %zu\n", offsetof(ast_t, sibling));
+  printf("field annotation_type: %zu\n", offsetof(ast_t, annotation_type));
+  printf("field flags: %zu\n", offsetof(ast_t, flags));
+  printf("field frozen: %zu\n", offsetof(ast_t, frozen));
+  printf("sizeof bool: %zu\n", sizeof(bool));
+}

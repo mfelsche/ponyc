@@ -4,6 +4,7 @@
 #include "../libponyc/pkg/package.h"
 #include "../libponyc/pkg/buildflagset.h"
 #include "../libponyc/pass/pass.h"
+#include "../libponyc/ast/ast.h"
 #include "../libponyc/options/options.h"
 #include "../libponyc/ast/stringtab.h"
 #include "../libponyc/ast/treecheck.h"
@@ -71,6 +72,10 @@ static bool compile_package(const char* path, pass_opt_t* opt,
 
 int main(int argc, char* argv[])
 {
+  (void)argc;
+  (void)argv;
+  ast_check();
+  return 0;
   stringtab_init();
 
   pass_opt_t opt;
