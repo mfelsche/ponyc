@@ -152,6 +152,28 @@ class val ResponseMessage is Message
     result = result'
     err = error'
 
+  new val success(
+    id': (RequestId | None),
+    result': JsonValue)
+  =>
+    """
+    Constructor for a Response to a Request bearing a request id
+    """
+    id = id'
+    result = result'
+    err = None
+
+  new val failure(
+    id': (RequestId | None),
+    error': (ResponseError val | None) = None)
+  =>
+    """
+    Constructor for an error Response
+    """
+    id = id'
+    result = None
+    err = error'
+
   fun is_err(): Bool =>
     """
     Returns `true` if this response denotes an error.

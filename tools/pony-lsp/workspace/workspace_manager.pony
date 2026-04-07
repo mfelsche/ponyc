@@ -402,9 +402,9 @@ actor WorkspaceManager
               .update("cancellable", false)
             )
         )
+      let that: CompilerNotify tag = this
       this._request_sender.send_request(
-        Methods.window()
-          .work_done_progress().create(),
+        Methods.window().work_done_progress().create(),
         JsonObject.update("token", token),
         object is ResponseNotify
           let _chan: Channel = chan
@@ -416,13 +416,14 @@ actor WorkspaceManager
               _chan.send(
                 progress_begin_notification)
             end
+            // if we don't trigger compilation here,
+            // it might be that $/progress end arrives at the client
+            // before $/progress begin
+            // due to the begin notification being sent from another actor
+            _compiler.compile(package, workspace.dependency_paths, that)
         end
       )
     end
-    _compiler.compile(
-      package,
-      workspace.dependency_paths,
-      this)
     _compiling = true
 
   fun _compilation_token(
@@ -481,16 +482,16 @@ actor WorkspaceManager
       package_state.ensure_document(
         document_path)
     if doc_state.needs_compilation() then
+      _channel.log(
+        "No module found for document " +
+        document_path +
+        ". Need to compile.")
       if this._compiling then
         let current_hash =
           doc_state.module_hash()
         this._awaiting_compilation_for.insert(
           document_path, current_hash)
       else
-        _channel.log(
-          "No module found for document " +
-          document_path +
-          ". Need to compile.")
         this._compile(package)
       end
     end
@@ -756,6 +757,7 @@ actor WorkspaceManager
       end
     let document_path =
       Uris.to_path(document_uri)
+    var json_arr = JsonArray
     try
       let package: FilePath =
         this._find_workspace_package(
@@ -778,7 +780,6 @@ actor WorkspaceManager
               USize.from[I64](column + 1))
             | let ast: AST box =>
               this._channel.log(ast.debug())
-              var json_arr = JsonArray
               // iterate through all found
               // definitions
               for ast_definition in
@@ -844,7 +845,131 @@ actor WorkspaceManager
     end
     // send a null-response in every failure case
     this._channel.send(
-      ResponseMessage.create(request.id, None))
+      ResponseMessage.create(request.id, json_arr))
+
+  be find_references(document_uri: String, request: RequestMessage val) =>
+    """
+    handle textDocument/references requests
+    """
+    this._current_request = request
+    // extract the source code position
+    (let line, let column) =
+      try
+        let nav = JsonNav(request.params)("position")
+        let l = nav("line").as_i64()? // 0-based
+        let c = nav("character").as_i64()? // 0-based
+        (l, c)
+      else
+        _channel.send(
+          ResponseMessage.create(
+            request.id,
+            None,
+            ResponseError(ErrorCodes.invalid_params(), "Invalid position")
+          )
+        )
+        return
+      end
+    let include_declaration =
+      try
+        JsonNav(request.params)("context")("includeDeclaration").as_bool()?
+      else
+        false
+      end
+    let document_path = Uris.to_path(document_uri)
+    var locations: JsonArray = JsonArray
+    try
+      let package: FilePath = this._find_workspace_package(document_path)?
+
+      match \exhaustive\ this._get_package(package)
+      | let pkg_state: PackageState =>
+          // this._channel.log(pkg_state.debug())
+          match pkg_state.get_document(document_path)
+          | let doc: DocumentState =>
+            match \exhaustive\ (doc.position_index(), doc.references())
+            | (let index: PositionIndex, let references: References) =>
+              // pony lines and characters are 1-based, lsp are 0-based
+              match \exhaustive\ index.find_node_at(
+                USize.from[I64](line + 1),
+                USize.from[I64](column + 1))
+              | let ast: AST box =>
+                this._channel.log(ast.debug())
+                // TODO: check if the ast here is already a definition, so we
+                // don't need to resolve to anything first
+                // iterate through all found definitions
+                for ast_definition in ast.definitions().values() do
+                  this._channel.log("Definition: " + ast_definition.debug())
+
+                  // include declaration/definition if requested
+                  if include_declaration then
+                    (let definition_start_pos, let definition_end_pos) =
+                      ast_definition.span()
+                    let definition_range =
+                      LspPositionRange(
+                        LspPosition.from_ast_pos(definition_start_pos),
+                        LspPosition.from_ast_pos_end(definition_end_pos)
+                      )
+                    match ast_definition.source_file()
+                    | let definition_file: String =>
+                      locations =
+                        locations.push(
+                          LspLocation.create(
+                            Uris.from_path(definition_file),
+                            definition_range
+                          ).to_json()
+                        )
+                    else
+                      this._channel.log(
+                        "No source file for definition: " +
+                        ast_definition.debug())
+                    end
+                  end
+                  for reference in references.find(ast_definition) do
+                    (let start_pos, let end_pos) = reference.span()
+                    let reference_range =
+                      LspPositionRange(
+                        LspPosition.from_ast_pos(start_pos),
+                        LspPosition.from_ast_pos_end(end_pos)
+                      )
+                    match reference.source_file()
+                    | let reference_file: String =>
+                      locations =
+                        locations.push(
+                          LspLocation.create(
+                            Uris.from_path(reference_file),
+                            reference_range
+                          ).to_json()
+                        )
+                    else
+                      this._channel.log(
+                        "No source file for reference: " + reference.debug())
+                    end
+                  else
+                    this._channel.log("No references found for definition.")
+                  end
+                end
+              | None =>
+                this._channel.log(
+                  "No AST node found @ " +
+                  line.string() +
+                  ":" +
+                  column.string())
+              end
+            else
+              this._channel.log(
+                "No position index available for " + document_path)
+            end
+          else
+            this._channel.log(
+              "No document state available for " + document_path)
+          end
+      | None =>
+        this._channel.log(
+          "No package state available for package: " + package.path)
+      end
+    else
+      this._channel.log("document not in workspace: " + document_path)
+    end
+    this._channel.send(ResponseMessage.success(request.id, locations))
 
   be document_symbols(
     document_uri: String,

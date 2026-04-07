@@ -152,6 +152,7 @@ class DocumentState
   var _diagnostics: FromCompilerRun[Array[Diagnostic] ref]
   var _position_index: FromCompilerRun[PositionIndex val]
   var _document_symbols: FromCompilerRun[Array[DocumentSymbol]]
+  var _references: FromCompilerRun[References]
   var _hash: FromCompilerRun[USize]
   var compiler_run_id: USize
 
@@ -161,8 +162,8 @@ class DocumentState
     _diagnostics = _diagnostics.empty()
     _module = _module.empty()
     _position_index = _position_index.empty()
-    _document_symbols =
-      _document_symbols.empty()
+    _document_symbols = _document_symbols.empty()
+    _references = _references.empty()
     _hash = _hash.empty()
     compiler_run_id = 0
 
@@ -183,6 +184,12 @@ class DocumentState
           .create(
             run_id,
             DocumentSymbols.from_module(
+              module', this._channel))
+      this._references =
+        FromCompilerRun[References]
+          .create(
+            run_id,
+            References.create(
               module', this._channel))
       this._hash.update(run_id, module'.hash())
     end
@@ -231,6 +238,9 @@ class DocumentState
     (PositionIndex val | None)
   =>
     this._position_index.get(compiler_run_id)
+
+  fun box references(): (References | None) =>
+    this._references.get(compiler_run_id)
 
   fun box module_hash(): (USize | None) =>
     this._hash.get(compiler_run_id)

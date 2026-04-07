@@ -100,6 +100,9 @@ primitive TextDocumentMethods
   fun publish_diagnostics(): String val =>
     "textDocument/publishDiagnostics"
 
+  fun references(): String val =>
+    "textDocument/references"
+
 primitive ClientMethods
   """
   Collection of client scoped methods.

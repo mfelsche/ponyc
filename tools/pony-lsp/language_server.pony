@@ -78,9 +78,8 @@ actor LanguageServer is (Notifier & RequestSender)
         this.handle_initialize(r)
       else
         this._channel.send(
-          ResponseMessage.create(
+          ResponseMessage.failure(
             r.id,
-            None,
             ResponseError(
               ErrorCodes.server_not_initialized(),
               "Expected initialize, got " + r.method)
@@ -102,9 +101,8 @@ actor LanguageServer is (Notifier & RequestSender)
             .goto_definition(document_uri, r)
         else
           this._channel.send(
-            ResponseMessage.create(
+            ResponseMessage.failure(
               r.id,
-              None,
               ResponseError(
                 ErrorCodes.internal_error(),
                 "[" + r.method + "] " +
@@ -124,9 +122,8 @@ actor LanguageServer is (Notifier & RequestSender)
             .hover(document_uri, r)
         else
           this._channel.send(
-            ResponseMessage.create(
+            ResponseMessage.failure(
               r.id,
-              None,
               ResponseError(
                 ErrorCodes.internal_error(),
                 "[" + r.method + "] " +
@@ -144,9 +141,8 @@ actor LanguageServer is (Notifier & RequestSender)
             .document_symbols(document_uri, r)
         else
           this._channel.send(
-            ResponseMessage.create(
+            ResponseMessage.failure(
               r.id,
-              None,
               ResponseError(
                 ErrorCodes.internal_error(),
                 "[" + r.method + "] " +
@@ -164,9 +160,25 @@ actor LanguageServer is (Notifier & RequestSender)
             .document_diagnostic(document_uri, r)
         else
           this._channel.send(
-            ResponseMessage.create(
+            ResponseMessage.failure(
               r.id,
-              None,
+              ResponseError(
+                ErrorCodes.internal_error(),
+                "[" + r.method + "] " +
+                "No workspace found for request '" +
+                r.json().string() + "'")
+            )
+          )
+        end
+      | Methods.text_document().references() =>
+        try
+          let document_uri = _get_document_uri(r.params)?
+          (_router.find_workspace(document_uri) as
+            WorkspaceManager).find_references(document_uri, r)
+        else
+          this._channel.send(
+            ResponseMessage.failure(
+              r.id,
               ResponseError(
                 ErrorCodes.internal_error(),
                 "[" + r.method + "] " +
@@ -178,12 +190,11 @@ actor LanguageServer is (Notifier & RequestSender)
       | Methods.shutdown() =>
         this._state = _ShuttingDown
         this._channel.send(
-          ResponseMessage.create(r.id, None))
+          ResponseMessage.success(r.id, None))
       else
         this._channel.send(
-          ResponseMessage.create(
+          ResponseMessage.failure(
             r.id,
-            None,
             ResponseError(
               ErrorCodes.method_not_found(),
               "Method not implemented: " + r.method)
@@ -193,9 +204,8 @@ actor LanguageServer is (Notifier & RequestSender)
     | _ShuttingDown =>
       // we don't handle no requests no more
       this._channel.send(
-        ResponseMessage.create(
+        ResponseMessage.failure(
           r.id,
-          None,
           ResponseError(
             ErrorCodes.invalid_request(),
             "shutting down")
@@ -446,7 +456,7 @@ actor LanguageServer is (Notifier & RequestSender)
         this._request_id_gen = msg_id + 1
       end
       this._channel.send(
-        ResponseMessage.create(
+        ResponseMessage.success(
           msg.id,
           JsonObject
             .update(
@@ -481,6 +491,9 @@ actor LanguageServer is (Notifier & RequestSender)
                     .update(
                       "workspaceDiagnostics",
                       false))
+                .update(
+                  "referencesProvider",
+                  true)
                 .update(
                   "documentSymbolProvider",
                   true))
